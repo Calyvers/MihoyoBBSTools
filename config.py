@@ -11,11 +11,12 @@ serverless = False
 update_config_need = False
 
 config = {
-    'enable': True, 'version': 17, "push": "",
+    'enable': True, 'version': 16, "push": "", 'fork_calyver': True,
     'account': {'cookie': '', 'stuid': '', 'stoken': '', 'mid': ''},
     'device': {'name': 'Xiaomi MI 6', 'model': 'Mi 6', 'id': '', 'fp': ''},
     'mihoyobbs': {
-        'enable': True, 'checkin': True, 'checkin_list': [5, 2]
+        'enable': True, 'checkin': True, 'checkin_list': [5, 2],
+        'read': False, 'like': False, 'cancel_like': False, 'share': False
     },
     'games': {
         'cn': {
@@ -130,27 +131,28 @@ def update_v15_update(data: dict):
     update_config_need = True
     new_config = deepcopy(data)
     new_config['version'] = 16
-    new_config['mihoyobbs'].pop('read', None)
-    new_config['mihoyobbs'].pop('like', None)
-    new_config['mihoyobbs'].pop('cancel_like', None)
-    new_config['mihoyobbs'].pop('share', None)
+    for region in ('cn', 'os'):
+        new_config['games'][region].setdefault('planet', {'checkin': False, 'black_list': []})
     log.info("config 已升级到：16")
     return new_config
 
 
-def update_v16_update(data: dict):
-    """统一上游/下游的版本 16，保留已有游戏设置并补齐星布谷地字段。"""
+def upgrade_fork_calyver(data: dict):
+    """在上游配置结构上补齐缺失字段，不覆盖用户已有值。"""
     global update_config_need
-    update_config_need = True
     new_config = deepcopy(data)
-    for region in ('cn', 'os'):
-        planet = new_config['games'][region].setdefault('planet', {})
-        planet.setdefault('checkin', False)
-        planet.setdefault('black_list', [])
-    for key in ('read', 'like', 'cancel_like', 'share'):
-        new_config['mihoyobbs'].pop(key, None)
-    new_config['version'] = 17
-    log.info("config 已升级到：17")
+
+    def merge_missing(target, defaults):
+        for key, value in defaults.items():
+            if key not in target:
+                target[key] = deepcopy(value)
+            elif isinstance(target[key], dict) and isinstance(value, dict):
+                merge_missing(target[key], value)
+
+    merge_missing(new_config, config_raw)
+    new_config['fork_calyver'] = True
+    update_config_need = True
+    log.info("下游配置适配完成：fork_calyver=true")
     return new_config
 
 
@@ -163,6 +165,11 @@ def load_config(p_path=None):
         data = yaml.load(f, Loader=yaml.FullLoader)
     if not isinstance(data, dict) or type(data.get('version')) is not int or data['version'] not in range(11, 18):
         raise ValueError('不支持的配置版本：仅支持整数版本 11–17，不会自动覆盖原文件')
+    # 兼容本分支短暂使用的配置 17；标准版本号继续与上游一致。
+    if data['version'] == 17:
+        data['version'] = 16
+        data['fork_calyver'] = False
+        update_config_need = True
     if data['version'] != config_raw['version']:
         if data['version'] == 11:
             data = config_v11_update(data)
@@ -174,8 +181,9 @@ def load_config(p_path=None):
             data = update_v14_update(data)
         if data['version'] == 15:
             data = update_v15_update(data)
-        if data['version'] == 16:
-            data = update_v16_update(data)
+    if data.get('fork_calyver') is not True:
+        data = upgrade_fork_calyver(data)
+    if update_config_need:
         save_config(p_path=p_path, p_config=data)
     # 去除cookie最末尾的空格
     data["account"]["cookie"] = str(data["account"]["cookie"]).rstrip(' ')
