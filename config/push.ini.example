@@ -109,7 +109,12 @@ webhook_url=
 [qmsg]
 api_url=https://qmsg.zendee.cn
 key=你的qmsg酱key
+# 旧接口通道，可填写 chat、group 或 chat,group
 channel=chat
+# v3 指定推送群组，留空表示使用服务默认目标
+group=
+# 可选：api_version=v3 或 legacy；不填写时官方地址使用 v3，自建地址使用 legacy
+# 自建服务已支持 v3 时可显式配置 api_version=v3
 
 # Discord Channel Webhook
 [discord]

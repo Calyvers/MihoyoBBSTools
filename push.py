@@ -205,6 +205,8 @@ class PushHandler:
         """
         import smtplib
         from email.mime.text import MIMEText
+        from email.header import Header
+        from email.utils import formataddr
 
         def get_background_url():
             try:
@@ -236,9 +238,11 @@ class PushHandler:
                                         background_info=get_background_img_info(image_url))
         smtp_info = self.cfg["smtp"]
         message = MIMEText(message, "html", "utf-8")
-        message['Subject'] = smtp_info["subject"]
+        message['Subject'] = Header(smtp_info["subject"], "utf-8").encode()
         message['To'] = smtp_info["toaddr"]
-        message['From'] = f"{smtp_info['subject']}<{smtp_info['fromaddr']}>"
+        # 显示名（这里沿用邮件主题）必须单独按 RFC2047 编码，不能把 "显示名<地址>" 整串
+        # 交给 email 库编码，否则地址会被一并 base64 编码，addr-spec 非法，QQ 邮箱会回 550 拒收
+        message['From'] = formataddr((str(Header(smtp_info["subject"], "utf-8")), smtp_info['fromaddr']))
         if self.cfg.getboolean("smtp", "ssl_enable"):
             server = smtplib.SMTP_SSL(smtp_info["mailhost"], self.cfg.getint("smtp", "port"))
         else:
@@ -414,26 +418,31 @@ class PushHandler:
         """
         qmsg
         """
-        channels = [c.strip() for c in self.cfg.get("qmsg","channel").split(',')]
-        api_url = self.cfg.get("qmsg", "api_url")
-        if "chat" in channels:
+        api_url = self.cfg.get("qmsg", "api_url", fallback="https://qmsg.zendee.cn").strip().rstrip("/")
+        channels = [c.strip() for c in self.cfg.get("qmsg", "channel", fallback="chat").split(",")]
+        default_version = "v3" if api_url == "https://qmsg.zendee.cn" else "legacy"
+        api_version = self.cfg.get("qmsg", "api_version", fallback=default_version).strip().lower()
+        key = self.cfg.get("qmsg", "key")
+        message = get_push_title(status_id) + "\n" + push_message
+        if api_version == "v3":
             rep = self.http.post(
-                url=f'{api_url}/send/{self.cfg.get("qmsg", "key")}',
+                url=f"{api_url}/v3/send/{key}",
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
-                data={
-                    "msg": get_push_title(status_id) + "\n" + push_message
-                    }
-                ).json()
-            log.info(f"chat推送结果：{rep['reason']}")
-        if "group" in channels:
-            rep = self.http.post(
-                url=f'{api_url}/group/{self.cfg.get("qmsg", "key")}',
-                headers={"Content-Type": "application/x-www-form-urlencoded"},
-                data={
-                    "msg": get_push_title(status_id) + "\n" + push_message
-                }
+                data={"msg": message, "group": self.cfg.get("qmsg", "group", fallback="")}
             ).json()
-            log.info(f"group推送结果：{rep['reason']}")
+            log.info(f"推送结果：{rep.get('message', rep.get('reason', rep))}")
+        elif api_version == "legacy":
+            for channel, endpoint in (("chat", "send"), ("group", "group")):
+                if channel not in channels:
+                    continue
+                rep = self.http.post(
+                    url=f"{api_url}/{endpoint}/{key}",
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    data={"msg": message}
+                ).json()
+                log.info(f"{channel}推送结果：{rep.get('reason', rep.get('message', rep))}")
+        else:
+            raise ValueError("qmsg api_version 必须为 v3 或 legacy")
 
     def discord(self, status_id, push_message):
         import pytz
