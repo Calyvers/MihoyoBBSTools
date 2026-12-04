@@ -152,3 +152,6 @@ yaml/
 
 # Nix 编译输出
 result/
+
+# Local regression tests (not published)
+/tests/

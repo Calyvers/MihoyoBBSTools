@@ -3,16 +3,17 @@ import push
 import config
 import main_multi
 from loghelper import drain_push_message
-from error import CookieError
+from error import CookieError, StokenError
 
 
 def main_handler(event: dict, context: dict):
     config.serverless = True
     try:
         status_code, push_message = main.main()
-    except CookieError:
-        status_code = 0
-        push_message = drain_push_message()
+    except (CookieError, StokenError) as exc:
+        status_code = 1
+        error_message = "账号 Cookie 出错！" if isinstance(exc, CookieError) else "账号 Stoken 出错！"
+        push_message = "\n".join(filter(None, [drain_push_message(), error_message]))
     push.push(status_code, push_message)
     print("云函数测试支持！")
     return 0

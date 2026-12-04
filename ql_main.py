@@ -5,7 +5,7 @@ import notify
 import os
 import push
 from loghelper import log, drain_push_message
-from error import CookieError
+from error import CookieError, StokenError
 
 
 def ql_push(status_code, title, message):
@@ -30,10 +30,11 @@ def single():
         status_code, message = main()
         if status_code == 3:
             title = "米游社-触发验证码"
-    except CookieError:
-        title = "米游社-Cookie错误"
-        message = "\n".join(filter(None, [drain_push_message(), "账号Cookie出错！"]))
-        log.error("账号Cookie有问题！")
+    except (CookieError, StokenError) as exc:
+        status_code = 1
+        title = "米游社-Cookie错误" if isinstance(exc, CookieError) else "米游社-Stoken错误"
+        message = "\n".join(filter(None, [drain_push_message(), title]))
+        log.error(title)
     ql_push(status_code, title, message)
 
 

@@ -2,8 +2,6 @@
 enable: true
 #config的版本
 version: 16
-# 下游配置适配标记；缺失或非 true 时自动补齐配置
-fork_calyver: true
 # todo功能
 push: ""
 account:
