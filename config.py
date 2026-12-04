@@ -11,7 +11,7 @@ serverless = False
 update_config_need = False
 
 config = {
-    'enable': True, 'version': 16, "push": "",
+    'enable': True, 'version': 17, "push": "",
     'account': {'cookie': '', 'stuid': '', 'stoken': '', 'mid': ''},
     'device': {'name': 'Xiaomi MI 6', 'model': 'Mi 6', 'id': '', 'fp': ''},
     'mihoyobbs': {
@@ -28,7 +28,8 @@ config = {
             'honkai3rd': {'checkin': False, 'black_list': []},
             'tears_of_themis': {'checkin': False, 'black_list': []},
             'honkai_sr': {'checkin': False, 'black_list': []},
-            'zzz': {'checkin': False, 'black_list': []}
+            'zzz': {'checkin': False, 'black_list': []},
+            'planet': {'checkin': False, 'black_list': []}
         },
         'os': {
             'enable': False, 'cookie': '', 'lang': 'zh-cn',
@@ -36,7 +37,8 @@ config = {
             'honkai3rd': {'checkin': False, 'black_list': []},
             'tears_of_themis': {'checkin': False, 'black_list': []},
             'honkai_sr': {'checkin': False, 'black_list': []},
-            'zzz': {'checkin': False, 'black_list': []}
+            'zzz': {'checkin': False, 'black_list': []},
+            'planet': {'checkin': False, 'black_list': []}
         }
     },
     'cloud_games': {
@@ -136,6 +138,22 @@ def update_v15_update(data: dict):
     return new_config
 
 
+def update_v16_update(data: dict):
+    """统一上游/下游的版本 16，保留已有游戏设置并补齐星布谷地字段。"""
+    global update_config_need
+    update_config_need = True
+    new_config = deepcopy(data)
+    for region in ('cn', 'os'):
+        planet = new_config['games'][region].setdefault('planet', {})
+        planet.setdefault('checkin', False)
+        planet.setdefault('black_list', [])
+    for key in ('read', 'like', 'cancel_like', 'share'):
+        new_config['mihoyobbs'].pop(key, None)
+    new_config['version'] = 17
+    log.info("config 已升级到：17")
+    return new_config
+
+
 def load_config(p_path=None):
     global config, update_config_need
     update_config_need = False
@@ -143,8 +161,8 @@ def load_config(p_path=None):
         p_path = config_Path
     with open(p_path, "r", encoding='utf-8') as f:
         data = yaml.load(f, Loader=yaml.FullLoader)
-    if not isinstance(data, dict) or type(data.get('version')) is not int or data['version'] not in range(11, 17):
-        raise ValueError('不支持的配置版本：仅支持整数版本 11–16，不会自动覆盖原文件')
+    if not isinstance(data, dict) or type(data.get('version')) is not int or data['version'] not in range(11, 18):
+        raise ValueError('不支持的配置版本：仅支持整数版本 11–17，不会自动覆盖原文件')
     if data['version'] != config_raw['version']:
         if data['version'] == 11:
             data = config_v11_update(data)
@@ -156,6 +174,8 @@ def load_config(p_path=None):
             data = update_v14_update(data)
         if data['version'] == 15:
             data = update_v15_update(data)
+        if data['version'] == 16:
+            data = update_v16_update(data)
         save_config(p_path=p_path, p_config=data)
     # 去除cookie最末尾的空格
     data["account"]["cookie"] = str(data["account"]["cookie"]).rstrip(' ')
