@@ -2,6 +2,8 @@
 enable: true
 #config的版本
 version: 16
+# 本分支配置适配标记；旧配置缺失时自动迁移
+fork_calyver: true
 # todo功能
 push: ""
 account:
@@ -26,14 +28,6 @@ mihoyobbs:
   checkin_list:
     - 5
     - 2
-  #看帖
-  read: true
-  #点赞帖子
-  like: true
-  #取消点赞
-  cancel_like: true
-  #分享帖子
-  share: true
 # 游戏签到
 games:
   #国服控制区域
